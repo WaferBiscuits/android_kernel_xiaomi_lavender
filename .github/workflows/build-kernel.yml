@@ -38,7 +38,9 @@ jobs:
           DEF=arch/arm64/configs/lavender-perf_defconfig
           cp $DEF $DEF.orig
           sed -i '/^# CONFIG_KALLSYMS is not set/d;/^# CONFIG_KALLSYMS_ALL is not set/d' $DEF
-          printf '\nCONFIG_KALLSYMS=y\nCONFIG_KALLSYMS_ALL=y\n' >> $DEF
+          sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-Predator-Stormbreaker-X4.6-g8acd78957590"/' $DEF
+          sed -i 's/^CONFIG_LOCALVERSION_AUTO=y/# CONFIG_LOCALVERSION_AUTO is not set/' $DEF
+          printf '\nCONFIG_KALLSYMS=y\n' >> $DEF
           diff -u $DEF.orig $DEF || true
       - name: Build
         run: |
