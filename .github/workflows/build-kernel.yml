@@ -3,30 +3,32 @@ on:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
           ref: cr-9.0
           fetch-depth: 1
-      - name: Version + KALLSYMS state
+      - name: Version / KALLSYMS state
         run: |
           sed -n '1,5p' Makefile
-          grep -n "KALLSYMS" arch/arm64/configs/lavender-perf_defconfig || true
+          grep -n KALLSYMS arch/arm64/configs/lavender-perf_defconfig || true
+          git log -1 --format='commit %H'
       - name: Deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends bc bison flex libssl-dev libelf-dev libncurses-dev zip unzip rsync cpio python2 python3 perl git make gcc g++ device-tree-compiler
-      - name: Toolchain (AOSP clang r383902b + aarch64 gcc 4.9)
+          sudo apt-get install -y --no-install-recommends bc bison flex libssl-dev libelf-dev libncurses-dev zip unzip cpio git make gcc g++ device-tree-compiler python3 rsync
+      - name: Toolchain
         run: |
           set -e
           mkdir -p $HOME/tc && cd $HOME/tc
-          curl -sSL -o clang.tar.gz "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-11.0.2_r0/clang-r383902b.tar.gz"
+          curl -sSL -o clang.tar.gz "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-11.0.0_r48/clang-r383902b.tar.gz"
           mkdir -p clang && tar -xzf clang.tar.gz -C clang
-          curl -sSL -o gcc.tar.gz "https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9/+archive/refs/tags/android-11.0.2_r0.tar.gz"
-          mkdir -p gcc && tar -xzf gcc.tar.gz -C gcc
+          curl -sSL -o gcc.tar.gz "https://codeload.github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9/tar.gz/refs/heads/lineage-18.1"
+          mkdir -p gcc && tar -xzf gcc.tar.gz -C gcc --strip-components=1
           $HOME/tc/clang/bin/clang --version | head -1
+          ls $HOME/tc/gcc/bin | head -3
       - name: Enable KALLSYMS
         run: |
           set -e
@@ -42,13 +44,14 @@ jobs:
           mkdir -p out
           make -s O=out ARCH=arm64 lavender-perf_defconfig
           make -s O=out ARCH=arm64 olddefconfig
-          grep -E "^CONFIG_KALLSYMS" out/.config || true
-          make -j$(nproc) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- Image.gz-dtb 2>&1 | tail -40
+          grep -E '^CONFIG_KALLSYMS' out/.config || true
+          make -j$(nproc) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- Image.gz-dtb 2>&1 | tail -50
       - name: Collect
         run: |
           mkdir -p artifact
           cp out/arch/arm64/boot/Image.gz-dtb artifact/ 2>/dev/null || cp out/arch/arm64/boot/Image.gz artifact/ 2>/dev/null || cp out/arch/arm64/boot/Image artifact/
           cp out/.config artifact/config-used.txt
+          grep -E '^CONFIG_KALLSYMS|LOCALVERSION' artifact/config-used.txt || true
           ls -l artifact
       - uses: actions/upload-artifact@v4
         with:
