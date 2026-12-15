@@ -42,6 +42,11 @@ jobs:
           sed -i 's/^CONFIG_LOCALVERSION_AUTO=y/# CONFIG_LOCALVERSION_AUTO is not set/' $DEF
           printf '\nCONFIG_KALLSYMS=y\n' >> $DEF
           diff -u $DEF.orig $DEF || true
+      - name: Keep seq_buf_to_user symbol for KernelPatch
+        run: |
+          set -e
+          echo 'CiNpbmNsdWRlIDxsaW51eC9zZXFfYnVmLmg+CnN0YXRpYyBpbnQgX19pbml0IGtwX3NlcXN5bV9pbml0KHZvaWQpCnsKCXByX2luZm8oImtwOiBzZXFfYnVmX3RvX3VzZXI9JXBcbiIsIHNlcV9idWZfdG9fdXNlcik7CglyZXR1cm4gMDsKfQpsYXRlX2luaXRjYWxsKGtwX3NlcXN5bV9pbml0KTsK' | base64 -d >> init/main.c
+          tail -8 init/main.c
       - name: Build
         run: |
           set -e
