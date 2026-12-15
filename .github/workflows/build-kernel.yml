@@ -42,11 +42,6 @@ jobs:
           sed -i 's/^CONFIG_LOCALVERSION_AUTO=y/# CONFIG_LOCALVERSION_AUTO is not set/' $DEF
           printf '\nCONFIG_KALLSYMS=y\n' >> $DEF
           diff -u $DEF.orig $DEF || true
-      - name: Add seq_buf_to_user helper for KernelPatch
-        run: |
-          set -e
-          echo 'Ci8qIEFkZGVkIGZvciBLZXJuZWxQYXRjaC9BUGF0Y2g6IGhlbHBlciBleHBlY3RlZCBieSBjb21wYXRfY29weV90b191c2VyICovCmludCBzZXFfYnVmX3RvX3VzZXIoc3RydWN0IHNlcV9idWYgKnMsIGNoYXIgX191c2VyICp1YnVmLCBpbnQgY250KQp7CglpbnQgbGVuOwoJaW50IHJldDsKCglpZiAoIWNudCkKCQlyZXR1cm4gMDsKCWxlbiA9IChpbnQpKHMtPmxlbiAtIHMtPnJlYWRwb3MpOwoJaWYgKGxlbiA8PSAwKQoJCXJldHVybiAwOwoJaWYgKGNudCA+IGxlbikKCQljbnQgPSBsZW47CglyZXQgPSBjb3B5X3RvX3VzZXIodWJ1Ziwgcy0+YnVmZmVyICsgcy0+cmVhZHBvcywgY250KTsKCWlmIChyZXQgPT0gY250KQoJCXJldHVybiAtRUZBVUxUOwoJY250IC09IHJldDsKCXMtPnJlYWRwb3MgKz0gY250OwoJcmV0dXJuIGNudDsKfQo=' | base64 -d >> lib/seq_buf.c
-          tail -22 lib/seq_buf.c
       - name: Build
         run: |
           set -e
@@ -56,7 +51,20 @@ jobs:
           make -s O=out ARCH=arm64 lavender-perf_defconfig
           make -s O=out ARCH=arm64 olddefconfig
           grep -E '^CONFIG_KALLSYMS' out/.config || true
-          make -j$(nproc) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- Image.gz-dtb 2>&1 | tail -50
+          if ! make -j$(nproc) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android- Image.gz-dtb > build.log 2>&1; then
+            echo "==== BUILD FAILED, tail ===="
+            tail -60 build.log
+            exit 1
+          fi
+          tail -3 build.log
+      - name: Symbol checks (seq_buf / sys_call_table)
+        run: |
+          echo "--- System.map ---"
+          grep -E " (seq_buf_to_user|compat_copy_to_user|sys_call_table|seq_buf_alloc)$" out/System.map | head -10 || echo "none in System.map"
+          echo "--- lib/seq_buf.o ---"
+          nm out/lib/seq_buf.o 2>/dev/null | grep -i seq_buf | head -20 || echo "no seq_buf.o"
+          echo "--- System.map 中所有 seq_buf* ---"
+          grep -E " seq_buf" out/System.map | head -20 || true
       - name: Collect
         run: |
           mkdir -p artifact
