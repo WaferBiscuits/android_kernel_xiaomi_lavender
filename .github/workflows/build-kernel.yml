@@ -42,6 +42,34 @@ jobs:
           sed -i 's/^CONFIG_LOCALVERSION_AUTO=y/# CONFIG_LOCALVERSION_AUTO is not set/' $DEF
           printf '\nCONFIG_KALLSYMS=y\n' >> $DEF
           diff -u $DEF.orig $DEF || true
+      - name: Add seq_buf_to_user helper for KernelPatch
+        run: |
+          set -e
+          cat >> lib/seq_buf.c <<'EOF'
+
+/* Added for KernelPatch/APatch: helper expected by compat_copy_to_user */
+int seq_buf_to_user(struct seq_buf *s, char __user *ubuf, int cnt)
+{
+	int len;
+	int ret;
+
+	if (!cnt)
+		return 0;
+	len = (int)(s->len - s->readpos);
+	if (len <= 0)
+		return 0;
+	if (cnt > len)
+		cnt = len;
+	ret = copy_to_user(ubuf, s->buffer + s->readpos, cnt);
+	if (ret == cnt)
+		return -EFAULT;
+	cnt -= ret;
+	s->readpos += cnt;
+	return cnt;
+}
+EOF
+          tail -25 lib/seq_buf.c
+
       - name: Build
         run: |
           set -e
