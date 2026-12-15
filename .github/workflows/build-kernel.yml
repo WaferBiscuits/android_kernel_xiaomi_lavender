@@ -45,31 +45,8 @@ jobs:
       - name: Add seq_buf_to_user helper for KernelPatch
         run: |
           set -e
-          cat >> lib/seq_buf.c <<'EOF'
-
-/* Added for KernelPatch/APatch: helper expected by compat_copy_to_user */
-int seq_buf_to_user(struct seq_buf *s, char __user *ubuf, int cnt)
-{
-	int len;
-	int ret;
-
-	if (!cnt)
-		return 0;
-	len = (int)(s->len - s->readpos);
-	if (len <= 0)
-		return 0;
-	if (cnt > len)
-		cnt = len;
-	ret = copy_to_user(ubuf, s->buffer + s->readpos, cnt);
-	if (ret == cnt)
-		return -EFAULT;
-	cnt -= ret;
-	s->readpos += cnt;
-	return cnt;
-}
-EOF
-          tail -25 lib/seq_buf.c
-
+          echo 'Ci8qIEFkZGVkIGZvciBLZXJuZWxQYXRjaC9BUGF0Y2g6IGhlbHBlciBleHBlY3RlZCBieSBjb21wYXRfY29weV90b191c2VyICovCmludCBzZXFfYnVmX3RvX3VzZXIoc3RydWN0IHNlcV9idWYgKnMsIGNoYXIgX191c2VyICp1YnVmLCBpbnQgY250KQp7CglpbnQgbGVuOwoJaW50IHJldDsKCglpZiAoIWNudCkKCQlyZXR1cm4gMDsKCWxlbiA9IChpbnQpKHMtPmxlbiAtIHMtPnJlYWRwb3MpOwoJaWYgKGxlbiA8PSAwKQoJCXJldHVybiAwOwoJaWYgKGNudCA+IGxlbikKCQljbnQgPSBsZW47CglyZXQgPSBjb3B5X3RvX3VzZXIodWJ1Ziwgcy0+YnVmZmVyICsgcy0+cmVhZHBvcywgY250KTsKCWlmIChyZXQgPT0gY250KQoJCXJldHVybiAtRUZBVUxUOwoJY250IC09IHJldDsKCXMtPnJlYWRwb3MgKz0gY250OwoJcmV0dXJuIGNudDsKfQo=' | base64 -d >> lib/seq_buf.c
+          tail -22 lib/seq_buf.c
       - name: Build
         run: |
           set -e
